@@ -126,6 +126,7 @@ import {
 import { buildDraftThreadRouteParams, buildThreadRouteParams } from "../../threadRoutes";
 import { ComposerStashBadge } from "./ComposerStashBadge";
 import { ComposerStashMenu } from "./ComposerStashMenu";
+import type { PromptStashEntry } from "../../promptStashStore";
 import { useComposerTriggerState } from "./useComposerTriggerState";
 import { useComposerMenuItems } from "./useComposerMenuItems";
 import { useComposerMultilinePrompt } from "./useComposerMultilinePrompt";
@@ -368,6 +369,8 @@ export interface ChatComposerHandle {
     sourceAnchor: AssistantCitationSourceAnchor,
   ) => boolean;
   replyToResponse: (response: ResponseContextRecord) => boolean;
+  restoreStashEntry: (entry: PromptStashEntry) => Promise<void>;
+  deleteStashEntry: (entry: PromptStashEntry) => void;
   openModelPicker: () => void;
   stepReasoningEffort: (direction: 1 | -1) => void;
   toggleModelPicker: () => void;
@@ -3599,6 +3602,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         return true;
       },
       openModelPicker: openModelPickerStable,
+      restoreStashEntry: restoreStashEntryStable,
+      deleteStashEntry: deleteStashEntryStable,
       stepReasoningEffort: (direction) => {
         if (noProviderAvailable || pendingUserInputs.length > 0 || isEditingQueuedMessage) {
           return;
@@ -3832,6 +3837,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       selectedProvider,
       selectedProviderModels,
       compactThreadContextStable,
+      restoreStashEntryStable,
+      deleteStashEntryStable,
     ],
   );
 

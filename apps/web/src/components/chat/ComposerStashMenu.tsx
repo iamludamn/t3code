@@ -40,14 +40,16 @@ function missingImageCount(entry: PromptStashEntry): number {
   return entry.droppedImageNames.length + (entry.unreadableImageNames?.length ?? 0);
 }
 
-export function stashEntrySnippet(entry: PromptStashEntry, resolve: MessageResolver = m): string {
-  const trimmed = assistantCitationsToPlainText(
+export function stashEntryText(entry: PromptStashEntry): string {
+  return assistantCitationsToPlainText(
     composerFileLinksToPlainText(
       replaceComposerContextReferences(entry.prompt, (reference) => reference.label),
     ),
-  )
-    .trim()
-    .replace(/\s+/g, " ");
+  ).trim();
+}
+
+export function stashEntrySnippet(entry: PromptStashEntry, resolve: MessageResolver = m): string {
+  const trimmed = stashEntryText(entry).replace(/\s+/g, " ");
   if (trimmed.length > 0) {
     if (trimmed.length <= SNIPPET_MAX_CHARS) return trimmed;
     const end =

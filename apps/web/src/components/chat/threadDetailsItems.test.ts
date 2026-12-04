@@ -47,6 +47,7 @@ describe("thread details items", () => {
       "usage",
       "context",
       "machineLoad",
+      "stash",
       "environment",
       "openIn",
       "scripts",

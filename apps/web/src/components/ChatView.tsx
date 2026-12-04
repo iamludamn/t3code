@@ -4346,6 +4346,11 @@ export default function ChatView(props: ChatViewProps) {
                   isServerThread={isServerThread}
                   {...(draftId ? { draftId } : {})}
                   composerDraftTarget={composerDraftTarget}
+                  stashComposerRef={
+                    composerMounted && canOperateThread && (!isLocalDraftThread || activeProject)
+                      ? composerRef
+                      : undefined
+                  }
                   activeProjectName={activeProject?.title}
                   activeProjectScripts={activeProject ? activeProjectScripts : undefined}
                   preferredScriptId={

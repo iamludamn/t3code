@@ -38,7 +38,7 @@ import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import stylesheet from "~/index.css?inline";
 import { environmentContextRecord } from "~/lib/composerContextRecords";
 import { startWorkspaceFocus } from "~/lib/workspaceFocus";
-import { usePromptStashStore } from "~/promptStashStore";
+import { usePromptStashStore, writePromptStashStorageForTest } from "~/promptStashStore";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { getRouter } from "~/router";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
@@ -342,6 +342,62 @@ it("opens a linked Linear issue from an inactive thread's sidebar badge", async 
       }),
     )
     .toBeVisible();
+});
+
+it("reads, collapses, deletes and restores saved prompts from thread details", async () => {
+  await page.viewport(1400, 900);
+  const style = document.createElement("style");
+  style.textContent = stylesheet;
+  document.head.append(style);
+  using _style = { [Symbol.dispose]: () => style.remove() };
+  const thread = threadWithHistory("thread-details-stash", 1);
+  using _environment = installFakeEnvironment([thread]);
+  using _stash = { [Symbol.dispose]: () => writePromptStashStorageForTest("") };
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  const editor = page.getByTestId("composer-editor");
+  const prompt =
+    "Plan the component updates first, check the existing tests, and read the entire final line before doing any work.\nRetain this end of the prompt.";
+  for (const text of [prompt, "Discard this saved draft"]) {
+    await userEvent.click(editor);
+    await insertText(text);
+    await userEvent.keyboard("{ControlOrMeta>}s{/ControlOrMeta}");
+    await vi.waitFor(() => expect(editor.element().textContent).toBe(""));
+  }
+
+  const section = page.getByRole("region", { name: "Stashed prompts" });
+  if (section.elements().length === 0) {
+    await userEvent.click(page.getByRole("button", { name: "Toggle thread details panel" }));
+  }
+  const stash = section.getByRole("list", { name: "Stashed prompts" });
+  const stashToggle = section.getByRole("button", { name: /^Stash/ });
+  const longEntry = stash
+    .getByRole("listitem")
+    .filter({ hasText: "Retain this end of the prompt." });
+  await expect.element(longEntry).toBeVisible();
+  await userEvent.click(stashToggle);
+  await expect.element(stash).not.toBeInTheDocument();
+  await userEvent.click(stashToggle);
+
+  const discard = stash.getByRole("listitem").filter({ hasText: "Discard this saved draft" });
+  await userEvent.click(discard.getByRole("button", { name: "Delete stashed prompt" }));
+  await expect.element(discard).not.toBeInTheDocument();
+  await userEvent.click(longEntry.getByRole("button", { name: /^Restore stashed prompt:/ }));
+  await vi.waitFor(() =>
+    expect(editor.element().textContent).toContain("Retain this end of the prompt."),
+  );
+  expect(usePromptStashStore.getState().entries).toHaveLength(0);
+  expect(dispatchedCommands().some((command) => command.type === "message.dispatch")).toBe(false);
 });
 
 it("a machine chip stashed in one thread restores with its machine in another", async () => {
